@@ -1,10 +1,20 @@
 from django.shortcuts import render,get_object_or_404, redirect
-from .models import Com2,Com2_movie,Com1_movie,Com1_board
-from .forms import Com2Form,Com1Form
 from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
 from .models import Com2File, Com1File
 from django.http import FileResponse, Http404
+from .models import (
+    Com2,
+    Com2_movie,
+    Com1_movie,
+    Com1_board,
+    Programming,
+    ProgrammingFile,
+)
+from .forms import Com2Form, Com1Form, ProgrammingForm
+
+
+
 
 @login_required(login_url='who:login')
 def com2_list(request):
@@ -128,15 +138,66 @@ def com1_upload(request):
     )
 
 
+@login_required(login_url='who:login')
 def py_list(request):
 
-    # document_list = Com2.objects.all().order_by('-created_at')
-    #
-    # paginator = Paginator(document_list, 10)
-    #
-    # page_number = request.GET.get('page')
-    #
-    # page_obj = paginator.get_page(page_number)
+    language = request.GET.get('language')
 
-    # 템플릿으로 전달
-    return render(request, 'pystudy/pytable.html', )
+    if language:
+        document_list = Programming.objects.filter(
+            language=language
+        ).order_by('-created_at')
+    else:
+        document_list = Programming.objects.all().order_by('-created_at')
+
+    paginator = Paginator(document_list, 10)
+
+    page_number = request.GET.get('page')
+
+    page_obj = paginator.get_page(page_number)
+
+    return render(
+        request,
+        'pystudy/pytable.html',
+        {
+            'page_obj': page_obj,
+            'selected_language': language,
+        }
+    )
+
+def programming_upload(request):
+    if request.method == 'POST':
+        form = ProgrammingForm(request.POST, request.FILES)
+
+        if form.is_valid():
+            doc = form.save()
+
+            for uploaded_file in form.cleaned_data['files']:
+                ProgrammingFile.objects.create(
+                    document=doc,
+                    file=uploaded_file
+                )
+
+            return redirect('board:py_list')
+    else:
+        form = ProgrammingForm()
+
+    return render(
+        request,
+        'pystudy/programming_upload.html',
+        {'form': form}
+    )
+
+def programming_detail(request, pk):
+    doc = get_object_or_404(Programming, pk=pk)
+
+    return render(
+        request,
+        'pystudy/programming_detail.html',
+        {'doc': doc}
+    )
+
+def programming_file_download(request, pk):
+    attachment = get_object_or_404(ProgrammingFile, pk=pk)
+
+    return send_download(attachment.file)
